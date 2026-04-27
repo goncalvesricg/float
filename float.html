@@ -1,0 +1,919 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Float Quest — IEEE 754</title>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0a0a1a;--panel:#12122a;--panel2:#1a1a35;--border:#2a2a5a;
+  --accent:#f7c948;--accent3:#4ecdc4;
+  --sc:#ff6b6b;--ec:#f7c948;--mc:#4ecdc4;
+  --text:#e8e8f0;--muted:#7070a0;--green:#5dffb0;
+  --px:'Press Start 2P',monospace;--mn:'Space Mono',monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--bg);color:var(--text);font-family:var(--mn);min-height:100vh;overflow-x:hidden;}
+body::before{content:'';position:fixed;inset:0;background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,.08) 2px,rgba(0,0,0,.08) 4px);pointer-events:none;z-index:9999;}
+#stars{position:fixed;inset:0;z-index:0;pointer-events:none;}
+.star{position:absolute;border-radius:50%;background:#fff;animation:twinkle var(--d,2s) ease-in-out infinite var(--dl,0s);}
+@keyframes twinkle{0%,100%{opacity:.15}50%{opacity:1}}
+#app{position:relative;z-index:1;max-width:900px;margin:0 auto;padding:18px 14px 60px;}
+.gtitle{font-family:var(--px);font-size:clamp(10px,2.8vw,18px);color:var(--accent);text-shadow:0 0 18px rgba(247,201,72,.5),3px 3px 0 #7a5f00;line-height:1.8;letter-spacing:2px;text-align:center;padding:18px 0 6px;}
+.gsub{font-size:11px;color:var(--muted);text-align:center;letter-spacing:1px;margin-bottom:10px;}
+@keyframes glitch{0%,100%{text-shadow:2px 0 var(--sc),-2px 0 var(--accent3)}33%{text-shadow:-2px 0 var(--sc),2px 0 var(--accent3)}66%{text-shadow:2px 2px var(--sc),-2px -2px var(--accent3)}}
+.glitch{animation:glitch 3.5s ease-in-out infinite;}
+.hud{display:flex;gap:8px;margin:6px 0 12px;flex-wrap:wrap;}
+.hb{background:var(--panel);border:1px solid var(--border);border-radius:4px;padding:7px 10px;flex:1;min-width:64px;text-align:center;}
+.hlbl{font-size:8px;color:var(--muted);font-family:var(--px);display:block;margin-bottom:3px;}
+.hval{font-size:14px;font-weight:700;color:var(--accent);}
+.hp-bar{display:flex;gap:3px;justify-content:center;margin-top:2px;}
+.hh{font-size:13px;transition:all .3s;filter:drop-shadow(0 0 4px #f44);}
+.hh.e{opacity:.2;filter:none;}
+.xbar{background:var(--panel2);border:1px solid var(--border);border-radius:3px;height:7px;overflow:hidden;margin:4px 0 0;}
+.xfill{height:100%;background:linear-gradient(90deg,var(--accent3),var(--accent));border-radius:3px;transition:width .5s;animation:xg 2s infinite;}
+@keyframes xg{0%,100%{box-shadow:0 0 4px var(--accent)}50%{box-shadow:0 0 12px var(--accent)}}
+.scr{display:none;animation:fi .4s ease;}
+.scr.active{display:block;}
+@keyframes fi{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.pnl{background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:16px;margin:8px 0;position:relative;overflow:hidden;}
+.pnl::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,var(--border),var(--accent),var(--border),transparent);}
+.slbl{font-family:var(--px);font-size:8px;color:var(--muted);letter-spacing:2px;margin-bottom:9px;text-transform:uppercase;}
+.dlg{background:var(--panel2);border:2px solid var(--accent3);border-radius:8px;padding:13px 16px;margin:8px 0;}
+.dsp{font-family:var(--px);font-size:9px;color:var(--accent3);margin-bottom:7px;}
+.dtx{font-size:13px;line-height:1.8;color:#c0c0e0;}
+.rbox{background:var(--panel2);border-left:3px solid var(--accent);border-radius:0 8px 8px 0;padding:11px 14px;margin:6px 0;font-size:13px;line-height:1.8;color:#b0b0d0;}
+.btn{font-family:var(--px);font-size:9px;padding:10px 16px;border:2px solid;border-radius:4px;cursor:pointer;transition:all .15s;letter-spacing:.5px;display:inline-block;}
+.btp{background:var(--accent);border-color:#c49a00;color:#1a1400;}
+.btp:hover{background:#ffe066;transform:translateY(-1px);box-shadow:0 4px 0 #7a5f00;}
+.btp:active{transform:translateY(1px);box-shadow:none;}
+.bts{background:transparent;border-color:var(--border);color:var(--muted);}
+.bts:hover{border-color:var(--accent3);color:var(--accent3);}
+/* bits */
+.brow{display:flex;align-items:flex-end;gap:3px;flex-wrap:wrap;justify-content:center;}
+.bsec{display:flex;flex-direction:column;align-items:center;gap:4px;}
+.bslbl{font-size:8px;font-family:var(--px);text-align:center;line-height:1.5;}
+.bgrp{display:flex;gap:2px;}
+.bsep{width:2px;height:50px;background:var(--border);border-radius:1px;margin:0 3px;align-self:center;}
+.bit{width:29px;height:48px;border:2px solid;border-radius:4px;display:flex;align-items:center;justify-content:center;font-family:var(--px);font-size:12px;cursor:pointer;transition:all .12s;user-select:none;}
+.sb{border-color:#5a2020;color:#7a4040;background:#1a0a0a;}
+.sb.on{border-color:var(--sc);color:var(--sc);background:#2a0a0a;box-shadow:0 0 10px rgba(255,107,107,.4);}
+.eb{border-color:#5a4a10;color:#7a6a30;background:#1a1500;}
+.eb.on{border-color:var(--ec);color:var(--ec);background:#2a1f00;box-shadow:0 0 10px rgba(247,201,72,.4);}
+.mb{border-color:#104a48;color:#307a78;background:#001a19;}
+.mb.on{border-color:var(--mc);color:var(--mc);background:#00201f;box-shadow:0 0 10px rgba(78,205,196,.4);}
+.bit:hover{transform:translateY(-2px);}
+.bit.ro{cursor:default;pointer-events:none;}
+/* quiz */
+.qopts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0;}
+.qo{font-family:var(--mn);font-size:13px;padding:11px 13px;background:var(--panel2);border:1px solid var(--border);border-radius:6px;cursor:pointer;color:var(--text);transition:all .15s;text-align:left;line-height:1.5;width:100%;}
+.qo:hover:not(:disabled){border-color:var(--accent3);background:#1a2030;}
+.qo.ok{border-color:var(--green)!important;background:#001a10!important;color:var(--green)!important;}
+.qo.ng{border-color:var(--sc)!important;background:#1a0505!important;color:var(--sc)!important;}
+.fb-ok{background:#001a10;border:1px solid var(--green);border-radius:6px;padding:10px 13px;font-size:12px;color:var(--green);line-height:1.7;margin-top:8px;}
+.fb-ng{background:#1a0505;border:1px solid var(--sc);border-radius:6px;padding:10px 13px;font-size:12px;color:var(--sc);line-height:1.7;margin-top:8px;}
+/* missions */
+.mgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(175px,1fr));gap:10px;margin:10px 0;}
+.mcard{background:var(--panel2);border:1px solid var(--border);border-radius:8px;padding:14px;cursor:pointer;transition:all .2s;position:relative;}
+.mcard:hover:not(.locked){border-color:var(--accent);transform:translateY(-2px);}
+.mcard.locked{opacity:.45;cursor:not-allowed;filter:grayscale(.5);}
+.mcard.done{border-color:var(--green);}
+.mcard.done::after{content:'✓';position:absolute;top:8px;right:11px;color:var(--green);font-family:var(--px);font-size:11px;}
+.micon{font-size:24px;margin-bottom:7px;}
+.mtitle{font-family:var(--px);font-size:8px;color:var(--accent);margin-bottom:5px;line-height:1.6;}
+.mdesc{font-size:11px;color:var(--muted);line-height:1.5;}
+.fresult{text-align:center;padding:12px;background:var(--panel2);border-radius:8px;border:1px solid var(--border);}
+.bignum{font-size:32px;font-weight:700;color:var(--green);font-family:var(--mn);text-shadow:0 0 18px rgba(93,255,176,.3);}
+.bnsub{font-size:11px;color:var(--muted);margin-top:3px;}
+.popup{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%) scale(0);background:var(--panel);border:2px solid var(--accent);border-radius:12px;padding:32px;text-align:center;z-index:1000;transition:transform .3s cubic-bezier(.34,1.56,.64,1);min-width:250px;}
+.popup.show{transform:translate(-50%,-50%) scale(1);}
+.chk{display:flex;align-items:center;gap:9px;padding:9px 12px;border:1px solid var(--border);border-radius:6px;margin-bottom:5px;color:var(--muted);transition:all .3s;font-size:13px;}
+.chk.done{border-color:var(--green);color:var(--green);}
+.step-card{padding:11px 14px;background:var(--panel2);border-radius:6px;margin-bottom:7px;font-size:13px;line-height:1.7;}
+.step-num{font-family:var(--px);font-size:8px;margin-bottom:5px;}
+.istep{display:flex;gap:11px;align-items:flex-start;margin-bottom:11px;font-size:13px;line-height:1.7;}
+.inum{font-family:var(--px);font-size:9px;color:var(--accent);min-width:22px;padding-top:1px;}
+.btbl{width:100%;border-collapse:collapse;font-size:12px;}
+.btbl th{color:var(--muted);border-bottom:1px solid var(--border);padding:5px 7px;text-align:left;}
+.btbl td{padding:5px 7px;border-bottom:1px solid rgba(42,42,90,.5);}
+@media(max-width:580px){
+  .bit{width:21px;height:40px;font-size:10px;}
+  .qopts{grid-template-columns:1fr;}
+  .mgrid{grid-template-columns:1fr 1fr;}
+}
+.cur{animation:bl 1s step-end infinite;}
+@keyframes bl{50%{opacity:0;}}
+</style>
+</head>
+<body>
+<div id="stars"></div>
+<div id="app">
+
+<div class="gtitle glitch">FLOAT QUEST</div>
+<div class="gsub">La Aventura de los Bits Flotantes · IEEE 754</div>
+
+<div class="hud">
+  <div class="hb"><span class="hlbl">NIVEL</span><div class="hval" id="h-lv">1</div></div>
+  <div class="hb"><span class="hlbl">XP</span><div class="hval" id="h-xp">0</div></div>
+  <div class="hb"><span class="hlbl">VIDAS</span><div class="hp-bar" id="h-hp"></div></div>
+  <div class="hb" style="flex:2"><span class="hlbl">PROGRESO</span><div class="xbar"><div class="xfill" id="xbar" style="width:0%"></div></div></div>
+</div>
+
+<!-- INTRO -->
+<div id="scr-intro" class="scr active">
+  <div class="pnl">
+    <div class="dlg"><div class="dsp">🤖 PROF. BYTE</div><div class="dtx" id="intro-txt"></div></div>
+  </div>
+  <div class="pnl">
+    <div class="slbl">📋 REGLAS DEL JUEGO — LEE ANTES DE EMPEZAR</div>
+    <div class="rbox" style="border-left-color:var(--accent3)">
+      <div class="istep"><span class="inum">01</span><span>Este juego tiene <strong style="color:var(--accent)">5 misiones</strong> que enseñan el estándar <strong style="color:var(--accent)">IEEE 754</strong> — cómo las computadoras almacenan números decimales en 32 bits.</span></div>
+      <div class="istep"><span class="inum">02</span><span><strong style="color:var(--accent)">Antes de cada misión</strong> verás instrucciones detalladas de qué debes hacer. ¡No las saltes!</span></div>
+      <div class="istep"><span class="inum">03</span><span>Las opciones de respuesta están en <strong style="color:var(--accent)">orden aleatorio</strong> en cada pregunta. La respuesta correcta NO siempre está en la misma posición. Debes razonar, no memorizar.</span></div>
+      <div class="istep"><span class="inum">04</span><span>Cada acierto te da <strong style="color:var(--green)">+XP</strong>. Cada error te quita una <strong style="color:var(--sc)">❤ vida</strong>. ¡Piensa antes de responder!</span></div>
+      <div class="istep"><span class="inum">05</span><span>Las misiones van de lo <strong style="color:var(--accent3)">más concreto</strong> a lo <strong style="color:var(--accent3)">más abstracto</strong>. La dificultad aumenta progresivamente.</span></div>
+    </div>
+    <div style="text-align:center;margin-top:14px">
+      <button class="btn btp" onclick="gotoMap()">▶ ¡COMENZAR AVENTURA!</button>
+    </div>
+  </div>
+</div>
+
+<!-- MAP -->
+<div id="scr-map" class="scr">
+  <div class="pnl"><div class="slbl">🗺 MAPA DE MISIONES</div><div class="mgrid" id="mgrid"></div></div>
+</div>
+
+<!-- INSTRUCTIONS -->
+<div id="scr-instr" class="scr"><div id="instr-body"></div></div>
+
+<!-- MISSION -->
+<div id="scr-mission" class="scr"><div id="mission-body"></div></div>
+
+<!-- RESULT -->
+<div id="scr-result" class="scr">
+  <div class="pnl" style="text-align:center">
+    <div id="res-title" style="font-family:var(--px);font-size:12px;color:var(--accent);margin-bottom:10px"></div>
+    <div id="res-stars" style="font-size:28px;letter-spacing:7px;margin:10px 0"></div>
+    <div id="res-msg" style="font-size:13px;color:var(--muted);margin:10px 0;line-height:1.8"></div>
+    <div id="res-xp" style="font-family:var(--px);font-size:10px;color:var(--green);margin:7px 0"></div>
+    <div style="margin-top:16px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
+      <button class="btn bts" onclick="replayMission()">↺ REPETIR</button>
+      <button class="btn btp" onclick="gotoMap()">🗺 MAPA →</button>
+    </div>
+  </div>
+</div>
+</div>
+
+<div class="popup" id="pop"><div id="pop-txt"></div></div>
+
+<script>
+// Stars
+(()=>{const s=document.getElementById('stars');for(let i=0;i<80;i++){const e=document.createElement('div');e.className='star';const z=Math.random()*2+1;e.style.cssText=`width:${z}px;height:${z}px;top:${Math.random()*100}%;left:${Math.random()*100}%;--d:${1.5+Math.random()*3}s;--dl:${Math.random()*3}s`;s.appendChild(e);}})();
+
+// STATE
+const G={lv:1,xp:0,hp:5,maxHp:5,done:new Set(),cur:null,errs:0};
+const XPL=100;
+
+function renderHud(){
+  document.getElementById('h-lv').textContent=G.lv;
+  document.getElementById('h-xp').textContent=G.xp%XPL;
+  document.getElementById('xbar').style.width=((G.xp%XPL)/XPL*100)+'%';
+  const hp=document.getElementById('h-hp');hp.innerHTML='';
+  for(let i=0;i<G.maxHp;i++){const h=document.createElement('span');h.className='hh'+(i>=G.hp?' e':'');h.textContent='♥';hp.appendChild(h);}
+}
+function addXP(n){G.xp+=n;if(G.xp>=G.lv*XPL){G.lv++;showPop(`⬆ ¡SUBISTE DE NIVEL!\nNivel ${G.lv}`,'var(--accent)');}renderHud();}
+function loseHP(){if(G.hp>0)G.hp--;renderHud();}
+function showPop(txt,col='var(--green)'){
+  document.getElementById('pop-txt').innerHTML=`<div style="font-family:var(--px);font-size:11px;color:${col};line-height:2">${txt.replace(/\n/g,'<br>')}</div>`;
+  const p=document.getElementById('pop');p.classList.add('show');setTimeout(()=>p.classList.remove('show'),2200);
+}
+function showScr(id){document.querySelectorAll('.scr').forEach(s=>s.classList.remove('active'));document.getElementById('scr-'+id).classList.add('active');}
+function gotoMap(){showScr('map');renderMap();}
+function replayMission(){if(G.cur)showInstr(G.cur);}
+
+// MATH
+function f2b(f){const buf=new ArrayBuffer(4);const v=new DataView(buf);v.setFloat32(0,f,false);const n=v.getInt32(0,false);const b=[];for(let i=31;i>=0;i--)b.push((n>>i)&1);return b;}
+function b2f(bits){const buf=new ArrayBuffer(4);const v=new DataView(buf);let n=0;for(let i=0;i<32;i++)n|=(bits[i]<<(31-i));v.setInt32(0,n,false);return v.getFloat32(0,false);}
+function expBruto(b){let v=0;for(let i=1;i<9;i++)v=(v<<1)|b[i];return v;}
+function fmtN(n){if(!isFinite(n))return n>0?'+∞':n<0?'−∞':'NaN';return parseFloat(n.toPrecision(7)).toString();}
+
+// SHUFFLE — Fisher-Yates
+function shuffle(a){const r=[...a];for(let i=r.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[r[i],r[j]]=[r[j],r[i]];}return r;}
+
+// mkOpts: correct never at position 0
+function mkOpts(correct,wrongs){
+  const pool=shuffle(wrongs).slice(0,3);
+  let opts=shuffle([correct,...pool]);
+  if(opts[0]===correct){
+    const j=1+Math.floor(Math.random()*3);
+    [opts[0],opts[j]]=[opts[j],opts[0]];
+  }
+  return opts;
+}
+
+// BIT DISPLAY
+function makeBD(container,interactive,onChange){
+  let bits=new Array(32).fill(0);
+  function render(){
+    container.innerHTML='';
+    const row=document.createElement('div');row.className='brow';
+    [{lbl:'SIGNO',cls:'sb',r:[0,1],col:'var(--sc)'},{lbl:'EXPONENTE\n8 bits',cls:'eb',r:[1,9],col:'var(--ec)'},{lbl:'MANTISA\n23 bits',cls:'mb',r:[9,32],col:'var(--mc)'}]
+    .forEach((sec,si)=>{
+      if(si>0){const sp=document.createElement('div');sp.className='bsep';row.appendChild(sp);}
+      const wrap=document.createElement('div');wrap.className='bsec';
+      const grp=document.createElement('div');grp.className='bgrp';
+      for(let i=sec.r[0];i<sec.r[1];i++){
+        const b=document.createElement('div');
+        b.className='bit '+sec.cls+(interactive?'':' ro')+(bits[i]?' on':'');
+        b.textContent=bits[i];
+        if(interactive)b.onclick=()=>{bits[i]^=1;b.textContent=bits[i];b.classList.toggle('on',!!bits[i]);if(onChange)onChange([...bits]);};
+        grp.appendChild(b);
+      }
+      const lbl=document.createElement('div');lbl.className='bslbl';lbl.style.color=sec.col;lbl.innerHTML=sec.lbl.replace('\n','<br>');
+      wrap.appendChild(grp);wrap.appendChild(lbl);row.appendChild(wrap);
+    });
+    container.appendChild(row);
+  }
+  render();
+  return{getBits:()=>[...bits],setBits:b=>{bits=[...b];render();},getFloat:()=>b2f(bits)};
+}
+
+// ======================================================
+// MISSIONS — ORDEN DEFINITIVO
+// M1: La Coma Flotante
+// M2: Los Tres Campos
+// M3: Cofres Binarios
+// M4: El Misterio del 127
+// M5: Jefe Final
+// ======================================================
+const MISSIONS=[
+  {id:'M1',icon:'🌊',title:'LA COMA FLOTANTE',    desc:'Entiende la normalización 1.xxx × 2ⁿ',     type:'normalize', xp:35, req:null},
+  {id:'M2',icon:'🔍',title:'LOS TRES CAMPOS',     desc:'Explora Signo, Exponente y Mantisa',        type:'explore',   xp:35, req:'M1'},
+  {id:'M3',icon:'🔐',title:'COFRES BINARIOS',     desc:'Lee bits y descifra el número decimal',     type:'decode',    xp:40, req:'M2'},
+  {id:'M4',icon:'🔢',title:'EL MISTERIO DEL 127', desc:'¿Por qué el exponente usa sesgo +127?',     type:'bias',      xp:40, req:'M3'},
+  {id:'M5',icon:'👾',title:'JEFE FINAL',           desc:'Construye floats completos desde cero',    type:'boss',      xp:80, req:'M4'},
+];
+
+function renderMap(){
+  const g=document.getElementById('mgrid');g.innerHTML='';
+  MISSIONS.forEach((m,mi)=>{
+    const locked=m.req&&!G.done.has(m.req);
+    const done=G.done.has(m.id);
+    const c=document.createElement('div');
+    c.className='mcard'+(locked?' locked':'')+(done?' done':'');
+    c.innerHTML=`<div class="micon">${locked?'🔒':m.icon}</div>
+      <div style="font-size:8px;color:var(--muted);font-family:var(--px);margin-bottom:4px">MISIÓN ${mi+1}</div>
+      <div class="mtitle">${m.title}</div>
+      <div class="mdesc">${m.desc}</div>
+      <div style="font-size:9px;color:var(--accent);margin-top:7px;font-family:var(--px)">+${m.xp} XP</div>`;
+    if(!locked)c.onclick=()=>showInstr(m);
+    g.appendChild(c);
+  });
+}
+
+// INSTRUCTION SCREENS
+const INSTRS={
+  normalize:{
+    title:'🌊 MISIÓN 1 — LA COMA FLOTANTE',
+    npc:'¿Por qué se llama "punto flotante"? Porque la coma decimal se mueve ("flota") hasta quedar siempre en la forma <strong style="color:var(--accent)">1.algo × 2ⁿ</strong>. ¡Ese es el truco central del IEEE 754!',
+    steps:[
+      {n:'01',t:'<strong>Normalizar</strong> significa mover la coma binaria hasta que haya exactamente un <strong style="color:var(--accent)">1</strong> antes de ella. Ejemplo: 1101.1₂ → 1.1011 × 2³'},
+      {n:'02',t:'El <strong style="color:var(--mc)">"1." inicial siempre es implícito</strong> — no se almacena en los bits, así la mantisa gana un bit extra de precisión gratis.'},
+      {n:'03',t:'<strong>Tu tarea:</strong> elige cada ejemplo de la lista, observa los 5 pasos de conversión y responde las preguntas del quiz. Debes explorar al menos 4 números distintos para desbloquear el quiz.'},
+      {n:'⚠',t:'Algunos números como <strong style="color:var(--sc)">0.1</strong> no tienen representación binaria exacta — son fracciones periódicas. ¡Vas a descubrirlo!'},
+    ]
+  },
+  explore:{
+    title:'🔍 MISIÓN 2 — LOS TRES CAMPOS',
+    npc:'Un número float de 32 bits se divide en exactamente <strong style="color:var(--accent)">tres regiones</strong>. Cada una cumple un rol específico. ¡Ahora vas a manipularlas directamente!',
+    steps:[
+      {n:'01',t:'<strong style="color:var(--sc)">SIGNO (1 bit):</strong> bit 0 = 0 → número positivo. bit 0 = 1 → número negativo.'},
+      {n:'02',t:'<strong style="color:var(--ec)">EXPONENTE (8 bits):</strong> bits 1 al 8. Controla la magnitud del número. Se guarda con un sesgo de +127.'},
+      {n:'03',t:'<strong style="color:var(--mc)">MANTISA (23 bits):</strong> bits 9 al 31. Guarda la parte fraccionaria. El "1." inicial es implícito y no se almacena.'},
+      {n:'04',t:'<strong>Tu tarea:</strong> haz clic en los bits para cambiarlos entre 0 y 1. Observa la fórmula y el valor en tiempo real. Completa los <strong style="color:var(--accent)">3 desafíos</strong> propuestos para avanzar.'},
+    ]
+  },
+  decode:{
+    title:'🔐 MISIÓN 3 — COFRES BINARIOS',
+    npc:'¡Hora de descifrar! Verás los <strong style="color:var(--accent)">32 bits reales</strong> de un número float. Tu trabajo es analizar los tres campos y encontrar el número decimal que está "guardado" en ese cofre.',
+    steps:[
+      {n:'01',t:'<strong style="color:var(--sc)">Lee el SIGNO</strong> (bit 0): si es 1, el número es negativo.'},
+      {n:'02',t:'<strong style="color:var(--ec)">Lee el EXPONENTE</strong> (bits 1–8): convierte los 8 bits a decimal y resta 127. Ese es el exponente real.'},
+      {n:'03',t:'<strong style="color:var(--mc)">Lee la MANTISA</strong> (bits 9–31): recuerda que hay un "1." implícito al inicio que no está en los bits.'},
+      {n:'04',t:'<strong>Calcula:</strong> (−1)^Signo × 1.mantisa × 2^(exp_real) y elige la opción correcta entre las 4 disponibles.'},
+      {n:'⚠',t:'Las 4 opciones están en <strong style="color:var(--accent)">orden aleatorio</strong> cada vez. La respuesta correcta NO siempre está en la misma posición. ¡Debes razonar!'},
+    ]
+  },
+  bias:{
+    title:'🔢 MISIÓN 4 — EL MISTERIO DEL 127',
+    npc:'Con 8 bits para el exponente podemos guardar valores de 0 a 255. Pero necesitamos exponentes <strong style="color:var(--accent)">negativos</strong> (por ejemplo, 2⁻¹ = 0.5). Solución: aplicar un <strong style="color:var(--accent)">sesgo de 127</strong>.',
+    steps:[
+      {n:'01',t:'<strong>Para guardar:</strong> exponente_real + 127 = valor_almacenado. Ejemplo: exp real −5 → se almacena 122.'},
+      {n:'02',t:'<strong>Para leer:</strong> valor_almacenado − 127 = exponente_real. Ejemplo: almacenado 130 → exp real = 3.'},
+      {n:'03',t:'Los valores <strong style="color:var(--sc)">0 y 255</strong> están reservados para casos especiales: cero, infinito (±∞) y NaN (Not a Number).'},
+      {n:'04',t:'<strong>Tu tarea:</strong> explora la tabla interactiva con el slider y responde <strong style="color:var(--accent)">6 preguntas</strong>. Las respuestas correctas están en posición aleatoria cada vez.'},
+    ]
+  },
+  boss:{
+    title:'👾 MISIÓN 5 — JEFE FINAL',
+    npc:'¡El desafío máximo! Ahora el proceso es al revés: ves un número decimal y debes construir los <strong style="color:var(--accent)">32 bits correctos</strong> — campo por campo — sin ayuda.',
+    steps:[
+      {n:'01',t:'Recibirás un número decimal objetivo. Debes determinar el <strong style="color:var(--sc)">signo</strong>, calcular el <strong style="color:var(--ec)">exponente con sesgo +127</strong> y determinar la <strong style="color:var(--mc)">mantisa</strong>.'},
+      {n:'02',t:'Haz clic en los bits para armar tu respuesta. La fórmula en tiempo real te muestra el valor que estás construyendo.'},
+      {n:'03',t:'Presiona <strong style="color:var(--accent)">VERIFICAR</strong> cuando creas que los bits son correctos. Si el valor coincide con el objetivo, ¡avanzas!'},
+      {n:'⚠',t:'Tendrás <strong style="color:var(--accent)">5 números objetivo</strong>. Cada error quita una vida. ¡Piensa antes de hacer clic!'},
+    ]
+  },
+};
+
+function showInstr(m){
+  G.cur=m;G.errs=0;
+  const instr=INSTRS[m.type];
+  document.getElementById('instr-body').innerHTML=`
+  <div class="pnl">
+    <div class="slbl">${instr.title}</div>
+    <div class="dlg"><div class="dsp">🤖 PROF. BYTE</div><div class="dtx">${instr.npc}</div></div>
+    <div style="margin:12px 0">
+      ${instr.steps.map(s=>`<div class="istep"><span class="inum">${s.n}</span><span>${s.t}</span></div>`).join('')}
+    </div>
+    <div style="text-align:center;margin-top:14px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
+      <button class="btn bts" onclick="gotoMap()">← MAPA</button>
+      <button class="btn btp" onclick="launchMission()">¡ENTENDIDO! → JUGAR</button>
+    </div>
+  </div>`;
+  showScr('instr');
+}
+
+function launchMission(){
+  showScr('mission');
+  const body=document.getElementById('mission-body');body.innerHTML='';
+  ({normalize:buildNormalize,explore:buildExplore,decode:buildDecode,bias:buildBias,boss:buildBoss})[G.cur.type](body);
+}
+
+function finishMission(xp,errors){
+  G.done.add(G.cur.id);addXP(xp);
+  const stars=errors===0?'⭐⭐⭐':errors<=2?'⭐⭐':'⭐';
+  const msgs={
+    M1:'¡La coma flotante ya no tiene secretos! Normalizar en 1.x × 2ⁿ es la base de todo IEEE 754.',
+    M2:'¡Dominas los tres campos del float! Signo, Exponente y Mantisa trabajan juntos a la perfección.',
+    M3:'¡Eres un descifrador de cofres binarios! Puedes leer 32 bits y encontrar el número decimal.',
+    M4:'¡El sesgo de 127 es tuyo! Ahora puedes convertir cualquier exponente binario a su valor real.',
+    M5:'🏆 ¡JEFE DERROTADO! Eres un verdadero ingeniero de números de punto flotante.',
+  };
+  showScr('result');
+  document.getElementById('res-title').textContent=G.cur.title+' — ¡COMPLETADA!';
+  document.getElementById('res-stars').textContent=stars;
+  document.getElementById('res-msg').textContent=msgs[G.cur.id]||'';
+  document.getElementById('res-xp').textContent=`+${xp} XP GANADOS`;
+}
+
+// ============================================================
+// MISIÓN 1: NORMALIZE — La Coma Flotante
+// ============================================================
+function buildNormalize(el){
+  const examples=[
+    {num:13.5, label:'13.5'},
+    {num:-0.75,label:'−0.75'},
+    {num:100.0,label:'100.0'},
+    {num:0.1,  label:'0.1 ⚠'},
+    {num:-4.5, label:'−4.5'},
+    {num:0.25, label:'0.25'},
+    {num:7.0,  label:'7.0'},
+    {num:3.14, label:'3.14 ⚠'},
+  ];
+  const seen=new Set();
+
+  const QPOOL=[
+    {q:'Si el número es 6.0, ¿cuál es su forma normalizada binaria?',c:'1.1₂ × 2²',w:['1.1₂ × 2¹','1.1₂ × 2³','0.11₂ × 2³','1.01₂ × 2²','1.1₂ × 2⁰']},
+    {q:'¿Por qué el "1." inicial NO se almacena en la mantisa?',c:'En la forma normalizada siempre hay un 1 antes de la coma — ese bit se sobreentiende y ahorra espacio',w:['Porque no cabe en 23 bits','Porque IEEE 754 lo prohíbe explícitamente','Porque ese bit siempre vale 0','Para facilitar la suma de dos floats']},
+    {q:'El número 0.1 en binario es:',c:'Una fracción periódica infinita — no tiene representación exacta en binario',w:['0.00011₂ exactamente','0.10000000₂','Un número especial reservado por IEEE','Exactamente representable con 7 decimales']},
+    {q:'Para normalizar 0.001101₂, ¿cuántas posiciones se mueve la coma?',c:'3 posiciones a la derecha → resultado: 1.101 × 2⁻³',w:['2 posiciones a la izquierda → 1.001101 × 2²','3 posiciones a la izquierda → 1.001101 × 2³','No se mueve, ya está normalizado','1 posición a la derecha → 0.01101 × 2⁻¹']},
+    {q:'¿Qué representa el exponente n en la forma 1.mantisa × 2ⁿ?',c:'Cuántas posiciones se desplazó la coma binaria al normalizar',w:['La cantidad de bits de la mantisa (23)','El valor del bit de signo','El sesgo de 127 aplicado al exponente','La posición del bit más significativo en RAM']},
+    {q:'Si normalizas 1000.0₂ (= 8 en decimal), el exponente real es:',c:'3 — la coma se movió 3 posiciones a la izquierda',w:['4','8','1','0']},
+    {q:'¿Cuál de estos números tiene representación binaria EXACTA?',c:'0.25 (= 2⁻² = 0.01₂)',w:['0.1','0.3','0.7','3.14']},
+    {q:'La mantisa de un float32 tiene 23 bits explícitos. ¿Cuántos bits de precisión efectiva hay en total?',c:'24 bits (23 explícitos + 1 implícito del "1." inicial)',w:['23 bits — solo los explícitos cuentan','32 bits — todos los bits del número','22 bits — el bit de signo no cuenta','25 bits — se incluye el bit de signo']},
+    {q:'¿Por qué el formato se llama "punto flotante"?',c:'Porque la posición de la coma decimal varía (flota) dependiendo del exponente',w:['Porque los bits flotan en la memoria volátil','Porque el resultado puede ser infinito o NaN','Por el apellido del inventor del estándar','Porque usa aritmética de aproximación flotante']},
+    {q:'Para representar 0.5 como float, el exponente real es:',c:'−1, porque 0.5 = 1.0 × 2⁻¹',w:['0 — el exponente neutro','−2 — porque 0.5 tiene dos decimales','1 — porque 0.5 es mayor que 0','127 — el valor del sesgo']},
+  ];
+
+  let quizPool=shuffle(QPOOL);let quizIdx=0;let quizOk=0;
+  let quizUnlocked=false;
+
+  el.innerHTML=`
+  <div class="pnl">
+    <div class="slbl">🌊 MISIÓN 1 — LA COMA FLOTANTE</div>
+    <div class="dlg"><div class="dsp">🤖 PROF. BYTE</div><div class="dtx">Elige un número de los botones o escribe el tuyo. Observa los <strong style="color:var(--accent)">5 pasos</strong> de conversión. ¡Explora al menos 4 números para desbloquear el quiz!</div></div>
+    <div style="display:flex;gap:7px;flex-wrap:wrap;margin:10px 0">
+      ${examples.map(e=>`<button class="btn bts" style="font-size:9px;padding:8px 12px" onclick="showNorm(${e.num},'${e.label}')">${e.label}</button>`).join('')}
+    </div>
+    <div style="display:flex;gap:8px;align-items:center;margin-bottom:10px">
+      <input type="number" id="norm-inp" step="any" value="13.5" style="flex:1;padding:8px;background:var(--panel2);border:1px solid var(--border);border-radius:6px;color:var(--text);font-family:var(--mn);font-size:14px">
+      <button class="btn btp" style="font-size:9px" onclick="showNorm(+document.getElementById('norm-inp').value,'personalizado')">CONVERTIR</button>
+    </div>
+    <div id="norm-steps"></div>
+    <div id="norm-bits-wrap" style="display:none;margin-top:10px"></div>
+  </div>
+  <div class="pnl">
+    <div class="slbl">✅ EJEMPLOS EXPLORADOS</div>
+    <div id="norm-check"></div>
+    <div id="norm-lock-msg" style="font-size:12px;color:var(--muted);margin-top:8px;text-align:center">
+      Explora al menos <strong style="color:var(--accent)">4 ejemplos</strong> para desbloquear el quiz.
+    </div>
+  </div>
+  <div class="pnl" id="norm-quiz-panel" style="display:none">
+    <div class="slbl">❓ QUIZ DE COMPRENSIÓN</div>
+    <div style="font-size:11px;color:var(--muted);margin-bottom:8px">Pregunta <span id="nq-num">1</span>/5 &nbsp;·&nbsp; ✓ <span id="nq-ok" style="color:var(--green)">0</span> correctas</div>
+    <div id="norm-quiz"></div>
+  </div>`;
+
+  function renderCheck(){
+    const c=document.getElementById('norm-check');c.innerHTML='';
+    examples.forEach(e=>{
+      const d=document.createElement('div');d.className='chk'+(seen.has(e.num)?' done':'');
+      d.innerHTML=`<span style="font-size:15px">${seen.has(e.num)?'✓':'○'}</span><span>${e.label}</span>`;
+      c.appendChild(d);
+    });
+    if(seen.size>=4&&!quizUnlocked){
+      quizUnlocked=true;
+      document.getElementById('norm-quiz-panel').style.display='block';
+      document.getElementById('norm-lock-msg').style.display='none';
+      renderNQ();
+      showPop('🔓 ¡QUIZ DESBLOQUEADO!','var(--accent3)');
+    }
+  }
+
+  window.showNorm=function(num,label){
+    if(!isFinite(num)||num===0){showPop('⚠ Número inválido','var(--sc)');return;}
+    document.getElementById('norm-inp').value=num;
+    const bits=f2b(num);
+    const sign=num<0?1:0;
+    const abs=Math.abs(num);
+    let exp=0,mant=abs;
+    if(abs>=2){while(mant>=2){mant/=2;exp++;}}
+    else if(abs<1&&abs>0){while(mant<1){mant*=2;exp--;}}
+    const mantFrac=mant-1;
+    let mantStr='';let m=mantFrac;
+    for(let i=0;i<14;i++){m*=2;mantStr+=Math.floor(m);m-=Math.floor(m);}
+    const intB=Math.floor(abs).toString(2);
+    let fracB='';let f=abs-Math.floor(abs);
+    for(let i=0;i<14;i++){f*=2;fracB+=Math.floor(f);f-=Math.floor(f);}
+    const periodic=(num===0.1||num===3.14||num===0.3||num===0.7||num===0.2);
+
+    document.getElementById('norm-steps').innerHTML=`
+    <div class="step-card" style="border-left:3px solid var(--sc)">
+      <div class="step-num" style="color:var(--sc)">PASO 1 — SIGNO</div>
+      ${num<0?`Número <strong style="color:var(--sc)">negativo</strong> → bit de signo = <strong style="color:var(--sc)">1</strong>`:`Número <strong style="color:var(--mc)">positivo</strong> → bit de signo = <strong style="color:var(--mc)">0</strong>`}
+    </div>
+    <div class="step-card" style="border-left:3px solid var(--muted)">
+      <div class="step-num" style="color:var(--muted)">PASO 2 — CONVERTIR A BINARIO</div>
+      |${num}| en binario ≈ <strong style="color:var(--accent);font-family:var(--mn)">${intB}${fracB?'.'+fracB:''}</strong>
+      ${periodic?'<br><span style="font-size:11px;color:var(--sc)">⚠ Fracción periódica infinita — no tiene representación binaria exacta. Se redondea al almacenar.</span>':''}
+    </div>
+    <div class="step-card" style="border-left:3px solid var(--ec)">
+      <div class="step-num" style="color:var(--ec)">PASO 3 — NORMALIZAR (mover la coma)</div>
+      Movemos la coma hasta obtener <strong style="color:var(--accent)">1.algo × 2ⁿ</strong>:<br>
+      <span style="font-family:var(--mn);color:var(--mc)">1.${mantStr.slice(0,12)}…</span> × <span style="color:var(--ec)">2<sup>${exp}</sup></span><br>
+      <span style="font-size:11px;color:var(--muted)">El "1." nunca se almacena — ¡es siempre implícito! Así ganamos 1 bit extra de precisión.</span>
+    </div>
+    <div class="step-card" style="border-left:3px solid var(--ec)">
+      <div class="step-num" style="color:var(--ec)">PASO 4 — EXPONENTE CON SESGO +127</div>
+      Exponente real = <strong style="color:var(--ec)">${exp}</strong><br>
+      Valor a almacenar = ${exp} + 127 = <strong style="color:var(--ec)">${exp+127}</strong> = <span style="font-family:var(--mn);color:var(--ec)">${(exp+127).toString(2).padStart(8,'0')}</span>
+    </div>
+    <div class="step-card" style="border-left:3px solid var(--green)">
+      <div class="step-num" style="color:var(--green)">PASO 5 — LOS 32 BITS FINALES</div>
+      <span style="font-family:var(--mn);word-break:break-all;font-size:13px;line-height:2">
+        <span style="color:var(--sc)">${sign}</span> <span style="color:var(--ec)">${(exp+127).toString(2).padStart(8,'0')}</span> <span style="color:var(--mc)">${bits.slice(9).join('')}</span>
+      </span>
+    </div>`;
+
+    const bw=document.getElementById('norm-bits-wrap');bw.style.display='block';
+    bw.innerHTML='<div class="slbl">BITS REALES DEL NÚMERO</div><div id="norm-bd-c"></div>';
+    makeBD(document.getElementById('norm-bd-c'),false).setBits(bits);
+
+    const match=examples.find(e=>Math.abs(e.num-num)<0.00001);
+    if(match)seen.add(match.num);
+    renderCheck();
+  };
+
+  function renderNQ(){
+    if(quizIdx>=5){finishMission(G.cur.xp,G.errs);return;}
+    const q=quizPool[quizIdx%quizPool.length];
+    document.getElementById('nq-num').textContent=quizIdx+1;
+    document.getElementById('nq-ok').textContent=quizOk;
+    const qel=document.getElementById('norm-quiz');
+    qel.innerHTML=`<div style="font-size:14px;line-height:1.7;margin-bottom:10px">${q.q}</div>
+    <div class="qopts" id="nq-opts"></div><div id="nq-fb"></div>`;
+    const opts=mkOpts(q.c,q.w);
+    const optsEl=document.getElementById('nq-opts');
+    opts.forEach(o=>{
+      const b=document.createElement('button');b.className='qo';b.textContent=o;
+      b.onclick=()=>{
+        const ok=o===q.c;
+        if(ok){quizOk++;addXP(8);showPop('+8 XP ¡Correcto!','var(--green)');}else{loseHP();G.errs++;}
+        Array.from(optsEl.children).forEach(bt=>{bt.disabled=true;if(bt.textContent===q.c)bt.classList.add('ok');else if(bt===b&&!ok)bt.classList.add('ng');});
+        document.getElementById('nq-fb').innerHTML=`<div class="${ok?'fb-ok':'fb-ng'}">${ok?'✓ ¡Correcto!':'✗ Repasa los pasos.'} <span style="color:var(--text)">${q.c}</span></div>
+        <div style="margin-top:8px;text-align:right"><button class="btn bts" style="font-size:8px;padding:7px 12px" onclick="nqNext()">SIGUIENTE →</button></div>`;
+      };
+      optsEl.appendChild(b);
+    });
+  }
+  window.nqNext=()=>{quizIdx++;quizPool=shuffle(QPOOL);renderNQ();};
+  showNorm(13.5,'13.5');
+}
+
+// ============================================================
+// MISIÓN 2: EXPLORE — Los Tres Campos
+// ============================================================
+function buildExplore(el){
+  el.innerHTML=`
+  <div class="pnl">
+    <div class="slbl">🔍 MISIÓN 2 — LOS TRES CAMPOS</div>
+    <div class="dlg"><div class="dsp">🤖 PROF. BYTE</div><div class="dtx">Haz clic en los bits para cambiarlos. Observa cómo el <span style="color:var(--sc)">signo</span>, el <span style="color:var(--ec)">exponente</span> y la <span style="color:var(--mc)">mantisa</span> afectan el valor final en tiempo real. ¡Completa los 3 desafíos!</div></div>
+    <div id="exp-bd" style="margin:14px 0"></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:10px 0">
+      <div style="background:var(--panel2);border:1px solid var(--sc);border-radius:6px;padding:9px;text-align:center">
+        <div style="font-size:8px;color:var(--sc);font-family:var(--px);margin-bottom:3px">SIGNO</div>
+        <div id="e-sign" style="font-size:16px;font-weight:700;color:var(--sc)">+ (positivo)</div>
+      </div>
+      <div style="background:var(--panel2);border:1px solid var(--ec);border-radius:6px;padding:9px;text-align:center">
+        <div style="font-size:8px;color:var(--ec);font-family:var(--px);margin-bottom:3px">EXP. REAL</div>
+        <div id="e-exp" style="font-size:16px;font-weight:700;color:var(--ec)">0</div>
+      </div>
+      <div style="background:var(--panel2);border:1px solid var(--mc);border-radius:6px;padding:9px;text-align:center">
+        <div style="font-size:8px;color:var(--mc);font-family:var(--px);margin-bottom:3px">VALOR DECIMAL</div>
+        <div id="e-val" style="font-size:16px;font-weight:700;color:var(--green)">1.0</div>
+      </div>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;padding:9px 12px;background:var(--panel2);border-radius:6px;border:1px solid var(--border);margin:8px 0">
+      <span>Valor =</span>
+      <span style="color:var(--sc)">(−1)^<span id="e-fs">0</span></span>
+      <span style="color:var(--muted)">×</span>
+      <span style="color:var(--mc)">1.<span id="e-fm">000000</span>…</span>
+      <span style="color:var(--muted)">×</span>
+      <span style="color:var(--ec)">2^<span id="e-fe">0</span></span>
+      <span style="color:var(--muted)">=</span>
+      <span style="color:var(--green);font-size:15px;font-weight:700" id="e-fv">1.0</span>
+    </div>
+  </div>
+  <div class="pnl">
+    <div class="slbl">🎯 DESAFÍOS — completa los 3 para avanzar</div>
+    <div id="exp-chs"></div>
+    <div style="margin-top:14px;text-align:center">
+      <button class="btn btp" id="exp-next" onclick="finishMission(G.cur.xp,G.errs)" style="display:none">SIGUIENTE MISIÓN →</button>
+    </div>
+  </div>`;
+
+  // Randomize 3 challenges from pool each time
+  const POOL=[
+    {id:'ca',txt:'Pon el <strong style="color:var(--sc)">bit de signo = 1</strong> para hacer el número negativo',check:b=>b[0]===1},
+    {id:'cb',txt:'Haz que el <strong style="color:var(--ec)">exponente real sea 1</strong> (el exponente almacenado debe ser 128)',check:b=>expBruto(b)===128},
+    {id:'cc',txt:'Enciende al menos <strong style="color:var(--mc)">3 bits de la mantisa</strong>',check:b=>b.slice(9).filter(x=>x===1).length>=3},
+    {id:'cd',txt:'Construye el número <strong style="color:var(--accent)">−2.0</strong>: signo=1, expo almacenado=128, mantisa=todos ceros',check:b=>b[0]===1&&expBruto(b)===128&&b.slice(9).every(x=>x===0)},
+    {id:'ce',txt:'Haz que el <strong style="color:var(--ec)">exponente real sea −1</strong> (el exponente almacenado debe ser 126)',check:b=>expBruto(b)===126},
+    {id:'cf',txt:'Construye el número <strong style="color:var(--accent)">4.0</strong>: signo=0, expo almacenado=129, mantisa=todos ceros',check:b=>b[0]===0&&expBruto(b)===129&&b.slice(9).every(x=>x===0)},
+    {id:'cg',txt:'Haz que el <strong style="color:var(--ec)">exponente real sea 2</strong> (el exponente almacenado debe ser 129)',check:b=>expBruto(b)===129},
+    {id:'ch',txt:'Construye el número <strong style="color:var(--accent)">−4.0</strong>: signo=1, expo almacenado=129, mantisa=todos ceros',check:b=>b[0]===1&&expBruto(b)===129&&b.slice(9).every(x=>x===0)},
+  ];
+  const challenges=shuffle(POOL).slice(0,3);
+  let doneCount=0;
+
+  const chs=document.getElementById('exp-chs');chs.innerHTML='';
+  challenges.forEach(ch=>{
+    const d=document.createElement('div');d.id='ch-'+ch.id;d.className='chk';
+    d.innerHTML=`<span class="chi" style="font-size:15px">○</span><span>${ch.txt}</span>`;
+    chs.appendChild(d);
+  });
+
+  const bd=makeBD(document.getElementById('exp-bd'),true,onChange);
+  bd.setBits(f2b(1.0));
+
+  function onChange(bits){
+    const f=b2f(bits);const eb=expBruto(bits);const er=eb-127;
+    document.getElementById('e-sign').textContent=bits[0]?'− (negativo)':'+ (positivo)';
+    document.getElementById('e-exp').textContent=er+' (almacenado: '+eb+')';
+    document.getElementById('e-val').textContent=isFinite(f)?fmtN(f):(f>0?'+∞':f<0?'−∞':'NaN');
+    document.getElementById('e-fs').textContent=bits[0];
+    document.getElementById('e-fe').textContent=er;
+    document.getElementById('e-fm').textContent=bits.slice(9,15).join('');
+    document.getElementById('e-fv').textContent=isFinite(f)?fmtN(f):'especial';
+    let nd=0;
+    challenges.forEach(ch=>{
+      const ok=ch.check(bits);
+      const d=document.getElementById('ch-'+ch.id);
+      if(d){d.classList.toggle('done',ok);d.querySelector('.chi').textContent=ok?'✓':'○';}
+      if(ok)nd++;
+    });
+    if(nd===challenges.length&&nd>doneCount){
+      showPop('🎉 ¡TODOS LOS DESAFÍOS\nCOMPLETADOS!','var(--green)');
+      document.getElementById('exp-next').style.display='inline-block';
+    }
+    doneCount=nd;
+  }
+}
+
+// ============================================================
+// MISIÓN 3: DECODE — Cofres Binarios
+// ============================================================
+function buildDecode(el){
+  const POOL=[
+    {v:1.0,   w:[2.0,-1.0,0.5,0.25,4.0,-2.0]},
+    {v:2.0,   w:[1.0,4.0,-2.0,0.5,3.0,8.0]},
+    {v:-1.0,  w:[1.0,-2.0,0.5,-0.5,-0.25,2.0]},
+    {v:0.5,   w:[1.0,2.0,-0.5,0.25,0.125,5.0]},
+    {v:4.0,   w:[2.0,8.0,-4.0,1.0,0.5,3.0]},
+    {v:-0.5,  w:[0.5,-1.0,-2.0,0.25,-0.25,2.0]},
+    {v:3.0,   w:[1.5,6.0,-3.0,2.0,1.0,4.0]},
+    {v:1.5,   w:[0.5,3.0,-1.5,1.0,2.0,0.75]},
+    {v:6.0,   w:[3.0,12.0,-6.0,4.0,1.5,2.0]},
+    {v:0.25,  w:[0.5,2.0,-0.25,0.125,1.0,4.0]},
+    {v:-2.0,  w:[2.0,-4.0,-1.0,0.5,1.0,-0.5]},
+    {v:8.0,   w:[4.0,16.0,-8.0,2.0,1.0,6.0]},
+    {v:-4.0,  w:[4.0,-2.0,-8.0,2.0,-1.0,3.0]},
+    {v:0.75,  w:[0.5,1.5,-0.75,1.0,0.25,3.0]},
+    {v:12.0,  w:[6.0,24.0,-12.0,4.0,3.0,8.0]},
+    {v:-3.0,  w:[3.0,-6.0,-1.5,2.0,-0.5,1.5]},
+    {v:5.0,   w:[2.5,10.0,-5.0,4.0,1.0,2.0]},
+    {v:0.125, w:[0.25,0.5,-0.125,1.0,0.0625,2.0]},
+    {v:-8.0,  w:[8.0,-4.0,-16.0,4.0,-2.0,3.0]},
+    {v:16.0,  w:[8.0,32.0,-16.0,4.0,2.0,12.0]},
+  ];
+
+  const selected=shuffle(POOL).slice(0,6);
+  let idx=0,correct=0;
+
+  function renderQ(){
+    if(idx>=selected.length){finishMission(G.cur.xp,G.errs);return;}
+    const p=selected[idx];
+    const bits=f2b(p.v);
+    const eb=expBruto(bits);
+    const er=eb-127;
+    const sign=bits[0];
+
+    el.innerHTML=`
+    <div class="pnl">
+      <div class="slbl">🔐 COFRE ${idx+1} DE ${selected.length} &nbsp;·&nbsp; ✓ <span style="color:var(--green)">${correct}</span> descifrados</div>
+      <div class="dlg"><div class="dsp">🤖 PROF. BYTE</div><div class="dtx">Analiza los tres campos de estos 32 bits. Usa la fórmula <strong style="color:var(--accent)">(−1)^S × 1.mantisa × 2^(E−127)</strong> para encontrar el número decimal.</div></div>
+      <div id="dec-bits" style="margin:14px 0"></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:12px 0">
+        <div style="padding:9px;background:var(--panel2);border:1px solid var(--sc);border-radius:6px;text-align:center">
+          <div style="font-size:8px;color:var(--sc);font-family:var(--px);margin-bottom:3px">SIGNO</div>
+          <div style="font-size:16px;font-weight:700;color:var(--sc)">${sign?'−':'+'}</div>
+          <div style="font-size:10px;color:var(--muted)">bit 0 = ${sign}</div>
+        </div>
+        <div style="padding:9px;background:var(--panel2);border:1px solid var(--ec);border-radius:6px;text-align:center">
+          <div style="font-size:8px;color:var(--ec);font-family:var(--px);margin-bottom:3px">EXPONENTE</div>
+          <div style="font-size:16px;font-weight:700;color:var(--ec)">${eb}</div>
+          <div style="font-size:10px;color:var(--muted)">${eb} − 127 = <strong>${er}</strong></div>
+        </div>
+        <div style="padding:9px;background:var(--panel2);border:1px solid var(--mc);border-radius:6px;text-align:center">
+          <div style="font-size:8px;color:var(--mc);font-family:var(--px);margin-bottom:3px">MANTISA</div>
+          <div style="font-size:12px;font-weight:700;color:var(--mc);font-family:var(--mn)">1.${bits.slice(9,15).join('')}…</div>
+          <div style="font-size:10px;color:var(--muted)">"1." implícito</div>
+        </div>
+      </div>
+      <div style="background:var(--panel2);border:1px solid var(--border);border-radius:6px;padding:9px 12px;font-size:12px;color:var(--muted);margin-bottom:12px">
+        Fórmula: <span style="color:var(--sc)">(−1)^${sign}</span> × <span style="color:var(--mc)">1.mantisa</span> × <span style="color:var(--ec)">2^${er}</span> = ?
+      </div>
+      <div style="font-size:14px;font-weight:700;margin-bottom:8px">¿Cuál es el número decimal? 🔐</div>
+      <div class="qopts" id="dec-opts"></div>
+      <div id="dec-fb"></div>
+    </div>`;
+
+    makeBD(document.getElementById('dec-bits'),false).setBits(bits);
+
+    const opts=mkOpts(p.v,p.w);
+    const optsEl=document.getElementById('dec-opts');
+    opts.forEach(o=>{
+      const b=document.createElement('button');b.className='qo';
+      b.textContent=fmtN(o);
+      b.onclick=()=>{
+        const ok=Math.abs(o-p.v)<0.0001;
+        if(ok){correct++;addXP(12);showPop('🔓 ¡COFRE ABIERTO!\n+12 XP','var(--green)');}
+        else{loseHP();G.errs++;}
+        Array.from(optsEl.children).forEach(bt=>{
+          bt.disabled=true;
+          if(Math.abs(parseFloat(bt.textContent)-p.v)<0.0001)bt.classList.add('ok');
+          else if(bt===b&&!ok)bt.classList.add('ng');
+        });
+        document.getElementById('dec-fb').innerHTML=`<div class="${ok?'fb-ok':'fb-ng'}">${ok?'✓ ¡Cofre descifrado!':'✗ No es correcto.'} <span style="color:var(--text)">(−1)^${sign} × 1.mantisa × 2^${er} = <strong>${fmtN(p.v)}</strong></span></div>
+        <div style="margin-top:8px;text-align:right"><button class="btn bts" style="font-size:8px;padding:7px 12px" onclick="decNext()">SIGUIENTE →</button></div>`;
+      };
+      optsEl.appendChild(b);
+    });
+  }
+  window.decNext=()=>{idx++;renderQ();};
+  renderQ();
+}
+
+// ============================================================
+// MISIÓN 4: BIAS — El Misterio del 127
+// ============================================================
+function buildBias(el){
+  const QPOOL=[
+    {q:'¿Por qué se usa exactamente 127 como sesgo del exponente?',c:'Para que el rango sea casi simétrico: exponentes reales de −126 a +127 con 8 bits',w:['Porque 127 es número primo y facilita los cálculos','Para que el bit más significativo del exponente sea siempre 1','Por convención histórica del comité IEEE en 1985','Para que el exponente cero coincida con el valor 0']},
+    {q:'El exponente almacenado en los bits es 200. ¿Cuál es el exponente real?',c:'73 — porque 200 − 127 = 73',w:['200 — el valor almacenado es directamente el real','−73 — se invierte el signo','327 — porque 200 + 127 = 327','127 — el sesgo siempre se resta al revés']},
+    {q:'Quieres guardar el exponente real +10. ¿Qué valor almacenas en los 8 bits?',c:'137 — porque 10 + 127 = 137',w:['10 — el exponente real se guarda directamente','−117 — porque 10 − 127 = −117','127 — el sesgo es siempre 127','254 — el máximo de 8 bits menos el exponente']},
+    {q:'Exponente almacenado = 1. ¿Cuál es el exponente real?',c:'−126 — porque 1 − 127 = −126',w:['1 — el valor almacenado es igual al real','126 — se invierte el signo del resultado','−127 — porque 0 − 127 = −127','0 — el exponente almacenado 1 siempre significa cero']},
+    {q:'¿Qué indica un exponente almacenado igual a 255 (todos los bits en 1)?',c:'Caso especial: representa +∞, −∞ o NaN (Not a Number) según la mantisa',w:['El número decimal más grande representable en float32','Que el exponente real es 128','Un error de hardware o desbordamiento de memoria','Que el número está desnormalizado (sub-normal)']},
+    {q:'¿Qué indica un exponente almacenado igual a 0 (todos los bits en 0)?',c:'Número cero (si mantisa=0) o número desnormalizado sub-normal (si mantisa≠0)',w:['Que el exponente real es −127','El número decimal más pequeño representable','Un valor inválido que genera error','Que el signo del número es negativo']},
+    {q:'Exponente almacenado = 127. ¿Cuánto vale el factor de escala 2^(exp_real)?',c:'1 — porque 127 − 127 = 0 y 2⁰ = 1',w:['127 — el valor almacenado directamente','0 — porque el exponente real es cero','2 — porque el exponente real es 1','0.5 — porque se divide entre 2']},
+    {q:'¿Cuántos valores de exponente real distintos existen (excluyendo los casos especiales 0 y 255)?',c:'254 valores — del exponente almacenado 1 al 254, que cubren exponentes reales de −126 a +127',w:['256 valores — todos los posibles con 8 bits','255 valores — excluyendo solo el 255','252 valores — excluyendo dos en cada extremo','128 valores — la mitad positiva y la mitad negativa']},
+    {q:'El número 0.5 tiene exponente real −1. ¿Qué valor se almacena en los 8 bits del exponente?',c:'126 — porque −1 + 127 = 126',w:['−1 — el exponente real se guarda directamente','128 — el valor central del rango de 8 bits','63 — la mitad de 126','254 — el máximo menos 1']},
+    {q:'Sin sesgo, si el exponente usara complemento a dos de 8 bits, ¿qué desventaja habría?',c:'Comparar la magnitud de dos floats requeriría lógica extra; con sesgo basta comparar los bits como enteros sin signo',w:['No se podrían representar exponentes positivos','El exponente tendría solo 7 bits útiles en lugar de 8','La mantisa se reduciría a 22 bits','No existiría el concepto de NaN ni de infinito']},
+  ];
+
+  el.innerHTML=`
+  <div class="pnl">
+    <div class="slbl">🔢 MISIÓN 4 — EL MISTERIO DEL 127</div>
+    <div class="dlg"><div class="dsp">🤖 PROF. BYTE</div><div class="dtx">Mueve el slider para explorar cómo funciona el sesgo de 127. Luego responde las 6 preguntas. ¡Las opciones estarán en orden aleatorio!</div></div>
+    <div style="margin:10px 0">
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px">
+        <span style="font-size:13px;color:var(--muted)">Exponente almacenado:</span>
+        <strong id="bs-val" style="color:var(--ec);font-size:18px">127</strong>
+        <input type="range" min="0" max="255" value="127" oninput="updBias(this.value)" style="flex:1;min-width:100px">
+      </div>
+      <div id="bias-demo"></div>
+    </div>
+    <div style="overflow-x:auto;margin-top:10px">
+      <table class="btbl">
+        <thead><tr><th>Almacenado (binario)</th><th>Decimal</th><th>− 127</th><th>Expo real</th><th>2^real</th></tr></thead>
+        <tbody>
+          ${[0,1,63,126,127,128,129,191,253,254,255].map(v=>{
+            const r=v-127;const sp=v===0||v===255;
+            return `<tr style="${v===127?'background:var(--panel2)':''};border-bottom:1px solid rgba(42,42,90,.5)">
+              <td style="font-family:var(--mn);font-size:10px;color:${sp?'var(--muted)':'var(--ec)'}">${v.toString(2).padStart(8,'0')}</td>
+              <td>${v}</td><td style="color:var(--muted)">${v}−127</td>
+              <td style="color:${sp?'var(--sc)':r<0?'#60a0ff':r>0?'var(--sc)':'var(--green)'};font-weight:700">${sp?'especial':r}</td>
+              <td style="color:var(--muted)">${sp?'—':'2<sup>'+r+'</sup> = '+parseFloat(Math.pow(2,r).toPrecision(3))}</td>
+            </tr>`;
+          }).join('')}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <div class="pnl">
+    <div class="slbl">❓ QUIZ — 6 PREGUNTAS</div>
+    <div style="font-size:11px;color:var(--muted);margin-bottom:8px">Pregunta <span id="bq-n">1</span>/6 &nbsp;·&nbsp; ✓ <span id="bq-ok" style="color:var(--green)">0</span> correctas</div>
+    <div id="bias-quiz"></div>
+  </div>`;
+
+  updBias(127);
+  let pool=shuffle(QPOOL);let bidx=0;let bok=0;
+  function renderBQ(){
+    if(bidx>=6){finishMission(G.cur.xp,G.errs);return;}
+    const q=pool[bidx%pool.length];
+    document.getElementById('bq-n').textContent=bidx+1;
+    document.getElementById('bq-ok').textContent=bok;
+    const qel=document.getElementById('bias-quiz');
+    qel.innerHTML=`<div style="font-size:14px;line-height:1.7;margin-bottom:10px">${q.q}</div>
+    <div class="qopts" id="bq-opts"></div><div id="bq-fb"></div>`;
+    const opts=mkOpts(q.c,q.w);
+    const optsEl=document.getElementById('bq-opts');
+    opts.forEach(o=>{
+      const b=document.createElement('button');b.className='qo';b.textContent=o;
+      b.onclick=()=>{
+        const ok=o===q.c;
+        if(ok){bok++;addXP(8);showPop('+8 XP ¡Correcto!','var(--green)');}else{loseHP();G.errs++;}
+        Array.from(optsEl.children).forEach(bt=>{bt.disabled=true;if(bt.textContent===q.c)bt.classList.add('ok');else if(bt===b&&!ok)bt.classList.add('ng');});
+        document.getElementById('bq-fb').innerHTML=`<div class="${ok?'fb-ok':'fb-ng'}">${ok?'✓ ¡Correcto!':'✗ Revisa la tabla.'} <span style="color:var(--text)">${q.c}</span></div>
+        <div style="margin-top:8px;text-align:right"><button class="btn bts" style="font-size:8px;padding:7px 12px" onclick="bqNext()">SIGUIENTE →</button></div>`;
+      };
+      optsEl.appendChild(b);
+    });
+  }
+  window.bqNext=()=>{bidx++;pool=shuffle(QPOOL);renderBQ();};
+  renderBQ();
+}
+
+window.updBias=function(v){
+  v=parseInt(v);document.getElementById('bs-val').textContent=v;
+  const r=v-127;const sp=v===0||v===255;
+  const col=sp?'var(--sc)':r<0?'#60a0ff':r>0?'var(--sc)':'var(--green)';
+  document.getElementById('bias-demo').innerHTML=`
+  <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:6px 0">
+    <div style="background:var(--panel2);border:1px solid var(--ec);border-radius:6px;padding:7px 12px;text-align:center">
+      <div style="font-size:18px;font-weight:700;color:var(--ec)">${v}</div><div style="font-size:10px;color:var(--muted)">almacenado</div></div>
+    <span style="color:var(--muted);font-size:18px">−</span>
+    <div style="background:var(--panel2);border:1px solid var(--muted);border-radius:6px;padding:7px 12px;text-align:center">
+      <div style="font-size:18px;font-weight:700;color:var(--muted)">127</div><div style="font-size:10px;color:var(--muted)">sesgo</div></div>
+    <span style="color:var(--muted);font-size:18px">=</span>
+    <div style="background:var(--panel2);border:1px solid ${col};border-radius:6px;padding:7px 12px;text-align:center">
+      <div style="font-size:18px;font-weight:700;color:${col}">${sp?'especial':r}</div>
+      <div style="font-size:10px;color:var(--muted)">expo real</div></div>
+    ${!sp?`<span style="color:var(--muted);font-size:16px">→</span>
+    <div style="background:var(--panel2);border:1px solid var(--mc);border-radius:6px;padding:7px 12px;text-align:center">
+      <div style="font-size:16px;font-weight:700;color:var(--mc)">2<sup>${r}</sup> = ${parseFloat(Math.pow(2,r).toPrecision(4))}</div>
+      <div style="font-size:10px;color:var(--muted)">potencia de 2</div></div>`:''}
+  </div>${sp?'<div style="font-size:11px;color:var(--sc);margin-top:4px">⚠ Valor especial reservado (cero, ±infinito o NaN)</div>':''}`;
+};
+
+// ============================================================
+// MISIÓN 5: BOSS — Jefe Final
+// ============================================================
+function buildBoss(el){
+  const TARGETS=[
+    {v:1.0,   h:'Expo real=0 → almacena 127. Mantisa: todos ceros.'},
+    {v:-2.0,  h:'Signo=1. Expo real=1 → almacena 128. Mantisa: todos ceros.'},
+    {v:0.5,   h:'Expo real=−1 → almacena 126. Mantisa: todos ceros.'},
+    {v:3.0,   h:'1.5 × 2¹. Expo almacenado=128. Mantisa: primer bit=1, resto=0.'},
+    {v:4.0,   h:'Expo real=2 → almacena 129. Mantisa: todos ceros.'},
+    {v:-0.5,  h:'Signo=1. Expo real=−1 → almacena 126. Mantisa: todos ceros.'},
+    {v:6.0,   h:'1.5 × 2². Expo almacenado=129. Mantisa: primer bit=1, resto=0.'},
+    {v:0.25,  h:'Expo real=−2 → almacena 125. Mantisa: todos ceros.'},
+    {v:-1.0,  h:'Signo=1. Expo real=0 → almacena 127. Mantisa: todos ceros.'},
+    {v:8.0,   h:'Expo real=3 → almacena 130. Mantisa: todos ceros.'},
+  ];
+  const targets=shuffle(TARGETS).slice(0,5);
+  let idx=0;let correct=0;let bd;
+
+  el.innerHTML=`
+  <div class="pnl">
+    <div class="slbl">👾 MISIÓN 5 — JEFE FINAL</div>
+    <div class="dlg"><div class="dsp">🤖 PROF. BYTE</div><div class="dtx">¡El desafío definitivo! Ves el número decimal objetivo — debes construir los <strong style="color:var(--accent)">32 bits correctos</strong> usando todo lo que aprendiste. ¡Sin atajos!</div></div>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin:10px 0">
+      <span style="font-size:11px;color:var(--muted)">Desafío <span id="bs-n">1</span> de 5</span>
+      <span style="font-size:11px;color:var(--green)">✓ <span id="bs-ok">0</span> correctos</span>
+    </div>
+    <div class="fresult" style="margin-bottom:14px">
+      <div style="font-size:11px;color:var(--muted);margin-bottom:4px">CONSTRUYE LOS BITS PARA ESTE NÚMERO:</div>
+      <div class="bignum" id="bs-tgt">1.0</div>
+    </div>
+    <div id="boss-bd"></div>
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;padding:9px 12px;background:var(--panel2);border-radius:6px;border:1px solid var(--border);margin:10px 0">
+      <span>Tu valor actual:</span>
+      <span style="color:var(--sc)">(−1)^<span id="bf-s">0</span></span>
+      <span style="color:var(--muted)">×</span>
+      <span style="color:var(--mc)">1.<span id="bf-m">000000</span>…</span>
+      <span style="color:var(--muted)">×</span>
+      <span style="color:var(--ec)">2^<span id="bf-e">0</span></span>
+      <span style="color:var(--muted)">=</span>
+      <span style="color:var(--green);font-size:15px;font-weight:700" id="bf-v">1.0</span>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn btp" onclick="checkBoss()">✓ VERIFICAR</button>
+      <button class="btn bts" onclick="resetBoss()">↺ LIMPIAR</button>
+    </div>
+    <div id="boss-fb" style="margin-top:10px"></div>
+  </div>`;
+
+  function renderTarget(){
+    if(idx>=targets.length){finishMission(G.cur.xp,G.errs);return;}
+    const t=targets[idx];
+    document.getElementById('bs-n').textContent=idx+1;
+    document.getElementById('bs-ok').textContent=correct;
+    document.getElementById('bs-tgt').textContent=fmtN(t.v);
+    document.getElementById('boss-fb').innerHTML='';
+    const bc=document.getElementById('boss-bd');bc.innerHTML='';
+    bd=makeBD(bc,true,onCh);
+    bd.setBits(new Array(32).fill(0));onCh(new Array(32).fill(0));
+  }
+  function onCh(bits){
+    const f=b2f(bits);const er=expBruto(bits)-127;
+    document.getElementById('bf-s').textContent=bits[0];
+    document.getElementById('bf-e').textContent=er;
+    document.getElementById('bf-m').textContent=bits.slice(9,15).join('');
+    document.getElementById('bf-v').textContent=isFinite(f)?fmtN(f):'especial';
+  }
+  window.checkBoss=function(){
+    const t=targets[idx];
+    const f=b2f(bd.getBits());
+    const ok=Math.abs(f-t.v)<0.0001&&isFinite(f);
+    if(ok){
+      correct++;addXP(18);showPop('🏆 ¡PERFECTO!\n+18 XP','var(--accent)');
+      document.getElementById('boss-fb').innerHTML=`<div class="fb-ok">✓ ¡Correcto! Los bits representan exactamente ${fmtN(t.v)}.
+      <div style="margin-top:8px;text-align:right"><button class="btn bts" style="font-size:8px;padding:7px 12px" onclick="nextBoss()">SIGUIENTE →</button></div></div>`;
+    }else{
+      G.errs++;loseHP();
+      document.getElementById('boss-fb').innerHTML=`<div class="fb-ng">✗ Tu valor actual: <strong>${isFinite(f)?fmtN(f):'especial'}</strong>. Pista: ${t.h}
+      <div style="margin-top:8px;text-align:right"><button class="btn bts" style="font-size:8px;padding:7px 12px" onclick="checkBoss()">REINTENTAR</button></div></div>`;
+    }
+  };
+  window.resetBoss=function(){bd.setBits(new Array(32).fill(0));onCh(new Array(32).fill(0));document.getElementById('boss-fb').innerHTML='';};
+  window.nextBoss=()=>{idx++;renderTarget();};
+  renderTarget();
+}
+
+// INIT
+renderHud();
+typewrite(document.getElementById('intro-txt'),
+  '¡Hola, <strong style="color:var(--accent3)">cadete</strong>! Soy el <strong style="color:var(--accent3)">Prof. Byte</strong>, guardián de los números flotantes.<br><br>'+
+  '¿Sabías que cada número decimal en una computadora — como <strong style="color:var(--accent)">3.14</strong>, <strong style="color:var(--accent)">−0.75</strong> o <strong style="color:var(--accent)">100.0</strong> — se almacena en exactamente <strong style="color:var(--accent)">32 bits</strong>?<br><br>'+
+  'Esos bits se dividen en <strong style="color:var(--sc)">Signo</strong>, <strong style="color:var(--ec)">Exponente</strong> y <strong style="color:var(--mc)">Mantisa</strong>. Juntos forman un cofre binario siguiendo el estándar <strong style="color:var(--accent)">IEEE 754</strong>.<br><br>'+
+  'Lee las reglas y ¡comienza tu aventura! <span class="cur">█</span>',22);
+
+function typewrite(el,html,sp,cb){
+  let i=0;el.innerHTML='';const chars=[...html];
+  const t=()=>{
+    if(i<chars.length){
+      if(chars[i]==='<'){let tag='';while(i<chars.length&&chars[i]!=='>'){tag+=chars[i++];}tag+=chars[i++];el.innerHTML+=tag;}
+      else{el.innerHTML+=chars[i++];}
+      setTimeout(t,sp);
+    }else if(cb)cb();
+  };t();
+}
+</script>
+</body>
+</html>
